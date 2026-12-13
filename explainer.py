@@ -1,4 +1,3 @@
-
 import argparse
 import os
 import asyncio
@@ -111,14 +110,29 @@ def load_previous_results(file_path):
     if not output_path.exists():
         return {}
 
-    with open(output_path, "r", encoding="utf-8") as file:
-        results = json.load(file)
+    try:
+        with open(output_path, "r", encoding="utf-8") as file:
+            results = json.load(file)
 
-    return {
-        result["slide_number"]: result
-        for result in results
-        if result.get("explanation")
-    }
+        if not isinstance(results, list):
+            raise ValueError("Invalid JSON structure")
+
+        return {
+            result["slide_number"]: result
+            for result in results
+            if isinstance(result, dict)
+            and type(result.get("slide_number")) is int
+            and result["slide_number"] > 0
+            and isinstance(result.get("text"), str)
+            and isinstance(result.get("explanation"), str)
+            and result["explanation"].strip()
+        }
+
+    except (ValueError, UnicodeError) as error:
+        logging.warning(
+            f"Invalid JSON file: {error}. Starting again."
+        )
+        return {}
 
 
 def save_explanations(file_path, results):
@@ -148,9 +162,18 @@ async def main(file_path):
             pending_slides.append(slide)
 
     if pending_slides:
-        genai.configure(api_key=os.environ["GEMINI_API_KEY"])
+        api_key = os.getenv("GEMINI_API_KEY", "").strip()
+
+        if not api_key:
+            raise SystemExit(
+                "Error: GEMINI_API_KEY is not set. "
+                "Please configure your API key."
+            )
+
+        genai.configure(api_key=api_key)
 
         model = genai.GenerativeModel("gemini-3.5-flash-lite")
+
         semaphore = asyncio.Semaphore(2)
 
         tasks = [
