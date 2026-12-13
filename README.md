@@ -1,5 +1,5 @@
 # Gemini Explainer - Stage 0
-#Nadeen Salah 214002677 nadeensal
+## Nadeen Salah 
 ## Description
 
 A Python application that extracts text from PowerPoint
